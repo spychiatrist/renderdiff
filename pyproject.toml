@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "renderdiff"
+version = "0.1.0"
+description = "A/B render comparison: image metrics, error maps and a static viewer, for people and for AI coding agents."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "renderdiff contributors" }]
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.21",
+    "pillow>=9.0",
+    "scipy>=1.7",
+    "scikit-image>=0.19",
+]
+keywords = ["rendering", "image comparison", "image diff", "ssim", "psnr", "flip"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Multimedia :: Graphics",
+]
+
+[project.optional-dependencies]
+# NVIDIA FLIP, through the separate flip-evaluator package. Not vendored.
+flip = ["flip-evaluator"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+renderdiff = "renderdiff.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+renderdiff = ["viewer/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
