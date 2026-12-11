@@ -324,9 +324,6 @@ def _write_json(path: str, obj: Any, indent: Optional[int] = None) -> None:
 def format_summary(report: Mapping[str, Any], stream=None) -> str:
     """Plain-text summary of a build report, one block per comparison."""
     info = _metrics.METRIC_INFO
-    fmt = {"psnr": "%.2f dB", "ssim": "%.4f", "msssim": "%.4f", "flip": "%.4f", "mae_255": "%.2f /255",
-           "max_diff_255": "%.0f /255", "changed_pct": "%.2f %%", "freq_gain_high": "%.3f x",
-           "freq_gain_mid": "%.3f x", "freq_gain_low": "%.3f x"}
     lines: List[str] = []
     for c in report["comparisons"]:
         m = c["metrics"]
@@ -336,11 +333,11 @@ def format_summary(report: Mapping[str, Any], stream=None) -> str:
         for w in c["warnings"]:
             lines.append("  note: %s" % w)
         lines.append("  verdict: %s (from %s)" % (c["summary"]["verdict"], info[c["summary"]["verdict_metric"]]["name"]))
-        for key, f in fmt.items():
+        for key in _metrics.FORMATS:
             v = c["summary"].get(key)
             rd = (m["readings"].get(key) or {}).get("text", "")
-            val = "n/a" if v is None else f % v
-            lines.append("  %-18s %-14s %-34s (%s is better)" % (info[key]["name"], val, rd, info[key]["better"]))
+            lines.append("  %-18s %-14s %-34s (%s is better)"
+                         % (info[key]["name"], _metrics.format_value(key, v), rd, info[key]["better"]))
         for name, r in m["regions"].items():
             if name == _metrics.WHOLE:
                 continue

@@ -140,6 +140,24 @@ METRIC_INFO: Dict[str, Dict[str, Any]] = {
 # on content, display and viewing distance. Level 0 = best, 4 = worst.
 LEVEL_TEXT = ["looks identical", "very close", "small visible differences",
               "clearly different", "very different"]
+
+# How each scalar metric is written in text output: the text summary and the
+# threshold-rule messages share these, so a value reads the same everywhere.
+FORMATS: Dict[str, str] = {
+    "psnr": "%.2f dB", "ssim": "%.4f", "msssim": "%.4f", "flip": "%.4f", "mae_255": "%.2f /255",
+    "max_diff_255": "%.0f /255", "changed_pct": "%.2f %%",
+    "freq_gain_high": "%.3f x", "freq_gain_mid": "%.3f x", "freq_gain_low": "%.3f x",
+}
+
+
+def format_value(metric: str, value: Optional[float]) -> str:
+    """A scalar metric in the units of its METRIC_INFO entry, or 'n/a' when missing."""
+    if value is None:
+        return "n/a"
+    fmt = FORMATS.get(metric)
+    return fmt % value if fmt else "%g" % value
+
+
 _THRESHOLDS: Dict[str, Tuple[str, Sequence[float]]] = {
     "psnr": ("higher", (45.0, 38.0, 30.0, 22.0)),
     "ssim": ("higher", (0.998, 0.98, 0.92, 0.75)),
