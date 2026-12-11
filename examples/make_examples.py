@@ -110,11 +110,11 @@ RENDERED = [
      "subtract the floor from the other pairs."),
     ("cornell-1024spp", "1024 samples per pixel", "cornell_1024spp", "1024 spp",
      "1/16 of the reference's samples, 56 s instead of 7.5 minutes. At a glance it looks the same. The difference "
-     "is fine grain, strongest on surfaces lit only by bounced light: the green wall region reads 35.3 dB, the "
+     "is fine grain, stronger on the walls than in the window: the green wall region reads 35.3 dB, the "
      "window 39.2 dB."),
     ("cornell-256spp", "256 samples per pixel", "cornell_256spp", "256 spp",
-     "Every 4x more samples halves the noise, about 6 dB of PSNR: 21.5 dB at 64 spp, 27.5 here, 33.2 at 1024. "
-     "SSIM climbs much more slowly on the walls that are lit indirectly."),
+     "Every 4x more samples halves the noise, about 6 dB of PSNR: 21.5 dB at 64 spp, 27.4 here, 33.2 at 1024. "
+     "SSIM stays far lower on the walls that are lit indirectly: 0.41 on the green wall, 0.93 in the window."),
     ("cornell-64spp", "64 samples per pixel", "cornell_64spp", "64 spp",
      "Grain everywhere that is lit indirectly. The sun patches and the window are cleaner, because direct light "
      "converges faster. Fine detail gain is 4.7: B has far more high-frequency energy than A, and here it is "
@@ -131,7 +131,7 @@ RENDERED = [
 CORNELL_REGIONS = {"window": [0.385, 0.285, 0.615, 0.535], "sun on floor": [0.465, 0.765, 0.84, 0.89],
                    "green wall": [0.735, 0.08, 1.0, 0.7]}
 ATTIC_NOTES = ("NVIDIA's sample pair from the FLIP repository, cropped to the central 960x540: a path-traced attic "
-               "against a noisier render of it. It looks alike at a glance, but PSNR is 17.1 dB, SSIM 0.39 and "
+               "against a noisier render of it. It looks alike at a glance, but PSNR is 17.0 dB, SSIM 0.39 and "
                "FLIP 0.18, and fine detail gain is 4.6: the noise is everywhere.")
 
 
@@ -153,7 +153,7 @@ def add_rendered(out: str, here: str, comparisons: list) -> None:
     for cid, title, b_name, b_label, notes in RENDERED:
         b = imgs[b_name]
         stats = {
-            "Samples per pixel": {"a": ref["spp"], "b": b["spp"], "better": "higher"},
+            "Samples per pixel": {"a": ref["spp"], "b": b["spp"]},
             "Render time": {"a": ref["seconds"], "b": b["seconds"], "unit": "s", "better": "lower"},
             "Max path depth": {"a": ref["max_depth"], "b": b["max_depth"]},
         }
@@ -230,7 +230,7 @@ def main() -> None:
     add("noise", "Added noise, sigma 0.03", "Filtering",
         "B is A plus Gaussian noise. Fine detail gain rises above 1 and the difference is spread over all frequencies.",
         noise(a), "noisy",
-        stats={"Samples per pixel": {"a": 64, "b": 8, "better": "higher"},
+        stats={"Samples per pixel": {"a": 64, "b": 8},
                "Frame time": {"a": 41.0, "b": 7.9, "unit": "ms", "better": "lower"}})
     add("shift", "Shifted 2 px to the right", "Geometry",
         "Same content, moved. PSNR and SSIM punish this heavily although nothing looks wrong on its own; flicker shows the jump.",
