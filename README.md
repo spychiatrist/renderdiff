@@ -5,7 +5,8 @@ An A/B render comparison viewer, built to be used alongside AI coding agents.
 [![The viewer on the generated example set: swipe, zoom, FLIP and difference maps, regions, A/B toggle](docs/demo.gif)](https://spychiatrist.github.io/renderdiff/#blur)
 
 **[Live demo](https://spychiatrist.github.io/renderdiff/#blur)**: the same viewer in your browser.
-The demo and the GIF use the generated example set (`examples/make_examples.py`), not real renders.
+The GIF shows the synthetic example pairs. The live demo also has path-traced pairs (a Cornell
+box rendered with Mitsuba 3) and NVIDIA's FLIP sample pair; see the example set under Quick start.
 
 ## What it is
 
@@ -92,13 +93,29 @@ renderdiff build manifest.json -o site/
 Then open `site/index.html`. No server is needed. The folder can also be hosted as
 static files.
 
-Try it with generated images:
+Try it with the example set (the same one as the live demo):
 
 ```sh
 python examples/make_examples.py
 renderdiff build examples/out/manifest.json -o examples/site
 open examples/site/index.html        # macOS; or double-click the file
 ```
+
+The example set has three groups:
+
+- **Synthetic.** One drawn scene and one known change per pair (blur, noise, a 2 px
+  shift, exposure, JPEG and so on), to show what each metric reacts to. Their
+  performance numbers are made up.
+- **Path traced (Mitsuba 3).** A Cornell box with a window to the sea and a skylight,
+  lit only by the sun and sky. Every pair compares a converged path trace (16384
+  samples per pixel) with one other way of computing the same image: a second seed of
+  the reference (the noise floor), fewer samples, 16 samples plus Intel Open Image
+  Denoise, one bounce of indirect light, or direct light plus a flat ambient term, as a
+  raster renderer without global illumination would light it. The render times are
+  real. `examples/render_cornell.py` makes these images; it needs Mitsuba 3 and is not
+  run by `make_examples.py` or CI, which copy the committed PNGs from `examples/renders/`.
+- **FLIP sample.** NVIDIA's own reference and test pair from the FLIP repository,
+  cropped, in `examples/flip_attic/`.
 
 Options common to all three commands:
 
@@ -348,7 +365,43 @@ The tests use generated images only. See `TODO.md` for what is missing.
 The live demo is built from the example set by `.github/workflows/pages.yml` on every push
 to `main`. `docs/capture_demo.py` records `docs/demo.gif`; its docstring says how.
 
+## References
+
+The metrics:
+
+- Z. Wang, A. C. Bovik, H. R. Sheikh, E. P. Simoncelli. "Image quality assessment: from
+  error visibility to structural similarity." *IEEE Transactions on Image Processing*
+  13(4), 600-612, 2004. https://doi.org/10.1109/TIP.2003.819861 (SSIM)
+- Z. Wang, E. P. Simoncelli, A. C. Bovik. "Multiscale structural similarity for image
+  quality assessment." *37th Asilomar Conference on Signals, Systems and Computers*,
+  1398-1402, 2003. https://doi.org/10.1109/ACSSC.2003.1292216 (MS-SSIM and its five
+  scale weights)
+- P. Andersson, J. Nilsson, T. Akenine-Möller, M. Oskarsson, K. Åström, M. D. Fairchild.
+  "FLIP: A Difference Evaluator for Alternating Images." *Proceedings of the ACM on
+  Computer Graphics and Interactive Techniques* 3(2), 15:1-15:23, 2020.
+  https://doi.org/10.1145/3406183 (FLIP, computed by the `flip-evaluator` package)
+
+The example scenes:
+
+- C. M. Goral, K. E. Torrance, D. P. Greenberg, B. Battaile. "Modeling the interaction of
+  light between diffuse surfaces." *ACM SIGGRAPH Computer Graphics* 18(3), 213-222, 1984.
+  https://doi.org/10.1145/964965.808601 (the Cornell box)
+- W. Jakob, S. Speierer, N. Roussel, M. Nimier-David, D. Vicini, T. Zeltner, B. Nicolet,
+  M. Crespo, V. Leroy, Z. Zhang. *Mitsuba 3 renderer*, version 3.9.1.
+  https://mitsuba-renderer.org (renders the path-traced examples)
+- L. Hošek, A. Wilkie. "An analytic model for full spectral sky-dome radiance." *ACM
+  Transactions on Graphics* 31(4), 2012. https://doi.org/10.1145/2185520.2185591, and
+  "Adding a solar-radiance function to the Hošek-Wilkie skylight model." *IEEE Computer
+  Graphics and Applications* 33(3), 44-52, 2013. https://doi.org/10.1109/MCG.2013.18
+  (the sky and sun, through Mitsuba's `sunsky` emitter)
+- K. Narkowicz. "ACES filmic tone mapping curve." 2016.
+  https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/ (the tonemap
+  of the path-traced examples)
+- The attic pair is NVIDIA's sample pair from https://github.com/NVlabs/flip, under its
+  BSD 3-Clause License, cropped. See `examples/flip_attic/README.md`.
+
 ## License
 
 MIT. See `LICENSE`. FLIP and `flip-evaluator` belong to their authors and are not part
-of this repository.
+of this repository. The attic images in `examples/flip_attic/` are NVIDIA's, under the
+BSD 3-Clause License in that folder.

@@ -1,0 +1,73 @@
+{
+  "renderer": "Mitsuba 3.9.1, variant metal_ad_rgb",
+  "machine": "Apple M1 Max, Metal GPU",
+  "size": [
+    960,
+    540
+  ],
+  "exposure": 9.0,
+  "tonemap": "ACES fit (Narkowicz) + sRGB",
+  "images": {
+    "cornell_reference": {
+      "spp": 16384,
+      "seconds": 451.9,
+      "max_depth": 16,
+      "seed": 0
+    },
+    "cornell_reference_seed1": {
+      "spp": 16384,
+      "seconds": 470.2,
+      "max_depth": 16,
+      "seed": 1
+    },
+    "cornell_16spp": {
+      "spp": 16,
+      "seconds": 1.2,
+      "max_depth": 16,
+      "seed": 3
+    },
+    "cornell_64spp": {
+      "spp": 64,
+      "seconds": 4.1,
+      "max_depth": 16,
+      "seed": 3
+    },
+    "cornell_256spp": {
+      "spp": 256,
+      "seconds": 15.4,
+      "max_depth": 16,
+      "seed": 3
+    },
+    "cornell_1024spp": {
+      "spp": 1024,
+      "seconds": 55.9,
+      "max_depth": 16,
+      "seed": 3
+    },
+    "cornell_direct_ambient": {
+      "spp": 1024,
+      "seconds": 9.5,
+      "max_depth": 2,
+      "seed": 2,
+      "ambient": [
+        0.0198,
+        0.02,
+        0.0125
+      ]
+    },
+    "cornell_16spp_denoised": {
+      "spp": 16,
+      "seconds": 1.2,
+      "denoise_seconds": 0.2,
+      "denoiser": "Intel Open Image Denoise (oidnDenoise, RT, high)",
+      "max_depth": 16,
+      "seed": 3
+    },
+    "cornell_one_bounce": {
+      "spp": 4096,
+      "seconds": 31.6,
+      "max_depth": 3,
+      "seed": 4
+    }
+  }
+}
