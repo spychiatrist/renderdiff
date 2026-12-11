@@ -1,0 +1,60 @@
+# Builds the viewer from the generated example set and publishes it on GitHub Pages.
+# Pull requests only build and check it; pushes to main also deploy it.
+name: Example site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install renderdiff with FLIP
+        run: pip install ".[flip]"
+      - name: Generate the example images
+        run: python examples/make_examples.py -o _examples
+      - name: Build the viewer
+        run: renderdiff build _examples/manifest.json -o _site -q
+      - name: Check that FLIP ran
+        run: |
+          python - <<'EOF'
+          import json
+          m = json.load(open("_site/metrics.json"))
+          missing = [c["id"] for c in m["comparisons"]
+                     if c["metrics"]["regions"]["all"].get("flip") is None or "flip" not in c["maps"]]
+          if not m["flip_available"] or missing:
+              raise SystemExit("FLIP missing: available=%s, comparisons without it: %s"
+                               % (m["flip_available"], missing))
+          print("FLIP present for all %d comparisons" % len(m["comparisons"]))
+          EOF
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
