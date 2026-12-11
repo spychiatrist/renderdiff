@@ -2,9 +2,10 @@
 
 An A/B render comparison viewer, built to be used alongside AI coding agents.
 
-![The viewer showing the generated example set](docs/viewer.png)
+[![The viewer on the generated example set: swipe, zoom, FLIP and difference maps, regions, A/B toggle](docs/demo.gif)](https://spychiatrist.github.io/renderdiff/#blur)
 
-The picture shows the generated example set (`examples/make_examples.py`), not real renders.
+**[Live demo](https://spychiatrist.github.io/renderdiff/#blur)**: the same viewer in your browser.
+The demo and the GIF use the generated example set (`examples/make_examples.py`), not real renders.
 
 ## What it is
 
@@ -343,6 +344,9 @@ python3 -m venv .venv
 ```
 
 The tests use generated images only. See `TODO.md` for what is missing.
+
+The live demo is built from the example set by `.github/workflows/pages.yml` on every push
+to `main`. `docs/capture_demo.py` records `docs/demo.gif`; its docstring says how.
 
 ## License
 
