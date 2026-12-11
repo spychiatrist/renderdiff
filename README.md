@@ -26,7 +26,9 @@ renderdiff does not capture images and does not measure performance. It compares
 files you give it, and it can show performance numbers you pass in (frame time, GPU time,
 draw calls, anything) next to the pictures.
 
-What you get per pair:
+## What you get
+
+For every pair:
 
 - PSNR, SSIM, MS-SSIM, mean and maximum difference, percentage of changed pixels.
 - FLIP, NVIDIA's perceptual difference metric, when the optional package is installed.
@@ -34,6 +36,39 @@ What you get per pair:
 - A block pattern detector (JPEG-style grids, tiled or reduced-resolution artefacts).
 - The same metrics for named rectangles of the image, if you define any.
 - Error maps: absolute difference, SSIM, and FLIP when available.
+
+The page shows the images at the top and the numbers below them. These screenshots are
+from two of the path-traced example pairs; click one to open that pair in the live demo.
+
+**Error maps and regions.** A converged path trace (A) against direct light plus a flat
+ambient term (B), with the FLIP map over B and three regions outlined. The map is dark
+where light comes straight from the sun and sky (the window, the sun patch on the floor)
+and bright where bounced light is missing: the boxes, the corners, the green wall.
+
+[![Side by side view: the path-traced reference on the left, the FLIP error map of the direct-plus-ambient image on the right, with the regions window, sun on floor and green wall outlined](docs/screenshots/flip-map.jpg)](https://spychiatrist.github.io/renderdiff/#cornell-raster)
+
+**Your own numbers, and metrics per region.** Stats you pass in (render time, samples,
+anything) are shown next to the measured ones. The regions table repeats the metrics for
+each rectangle: here the green wall has the highest FLIP of the three and the window the
+lowest.
+
+[![Stats from the caller (samples per pixel, render time, path depth, machine) and the per-region table with PSNR, SSIM, FLIP, mean and max difference and changed pixels for the whole image, window, sun on floor and green wall](docs/screenshots/stats-regions.png)](https://spychiatrist.github.io/renderdiff/#cornell-raster)
+
+**Every metric with a reading.** Each number gets a plain-language reading and a note on
+how to read it. On the denoised pair (16 samples per pixel, then Intel Open Image
+Denoise) PSNR says "very close", SSIM and FLIP say "small visible differences", and the
+fine detail gain (0.70) says B is blurrier: the denoiser smoothed away the small waves on
+the sea.
+
+[![Image metrics table for the denoised pair: PSNR 38.75 dB very close; SSIM 0.9661, MS-SSIM 0.9904 and FLIP 0.0630 small visible differences; fine detail gain 0.704, B has less fine detail](docs/screenshots/metrics.png)](https://spychiatrist.github.io/renderdiff/#cornell-denoised)
+
+**Where the difference lives.** The same pair split by detail size, from large shapes on
+the left to single pixels on the right. The detail gain stays at 1 and falls only at the
+finest scales, and the relative error is largest in the finest octave (2 to 4 pixels): B
+lost fine detail and nothing else. Noise shows the other way, as a gain above 1 (see the
+64 spp pair).
+
+[![Three charts for the denoised pair: detail gain of B relative to A, flat at 1 and falling to about 0.6 at the finest scales; power of the difference against the image; relative error per octave, largest (0.575) at 2 to 4 pixels](docs/screenshots/charts.png)](https://spychiatrist.github.io/renderdiff/#cornell-denoised)
 
 ## Install
 
@@ -363,7 +398,8 @@ python3 -m venv .venv
 The tests use generated images only. See `TODO.md` for what is missing.
 
 The live demo is built from the example set by `.github/workflows/pages.yml` on every push
-to `main`. `docs/capture_demo.py` records `docs/demo.gif`; its docstring says how.
+to `main`. `docs/capture_demo.py` records `docs/demo.gif` and `docs/capture_screenshots.py`
+takes the README screenshots in `docs/screenshots/`; their docstrings say how.
 
 ## References
 
