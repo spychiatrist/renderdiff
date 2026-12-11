@@ -114,7 +114,7 @@ RENDERED = [
      "window 39.2 dB."),
     ("cornell-256spp", "256 samples per pixel", "cornell_256spp", "256 spp",
      "Every 4x more samples halves the noise, about 6 dB of PSNR: 21.5 dB at 64 spp, 27.4 here, 33.2 at 1024. "
-     "SSIM stays far lower on the walls that are lit indirectly: 0.41 on the green wall, 0.93 in the window."),
+     "SSIM stays far lower on the walls than in the window: 0.41 on the green wall, 0.93 in the window."),
     ("cornell-64spp", "64 samples per pixel", "cornell_64spp", "64 spp",
      "Grain everywhere that is lit indirectly. The sun patches and the window are cleaner, because direct light "
      "converges faster. Fine detail gain is 4.7: B has far more high-frequency energy than A, and here it is "
