@@ -26,6 +26,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 import numpy as np
 from PIL import Image
 
+from . import gate as _gate
 from . import maps as _maps
 from . import metrics as _metrics
 
@@ -52,6 +53,7 @@ class Spec:
     b_source: str = ""
     regions: Dict[str, Sequence[float]] = field(default_factory=dict)
     stats: List[Dict[str, Any]] = field(default_factory=list)
+    checks: List[_gate.Rule] = field(default_factory=list)  # pass/fail rules for this comparison
 
 
 # ---------------------------------------------------------------------------
@@ -112,6 +114,18 @@ def load_manifest(path: str) -> Tuple[Dict[str, Any], List[Spec]]:
     return parse_manifest(doc, os.path.dirname(os.path.abspath(path)))
 
 
+def _rule_list(value: Any, where: str) -> List[_gate.Rule]:
+    """Parse a ``checks`` list, reporting bad rules against the key that holds them."""
+    if value is None:
+        return []
+    if isinstance(value, (str, bytes)) or not isinstance(value, (list, tuple)):
+        raise ManifestError('%s must be a list of rules, for example ["flip>0.03"]' % where)
+    try:
+        return _gate.parse_rules(value, where)
+    except _gate.RuleError as e:
+        raise ManifestError(str(e))
+
+
 def parse_manifest(doc: Any, base_dir: str = ".") -> Tuple[Dict[str, Any], List[Spec]]:
     if isinstance(doc, list):
         doc = {"comparisons": doc}
@@ -122,6 +136,7 @@ def parse_manifest(doc: Any, base_dir: str = ".") -> Tuple[Dict[str, Any], List[
         default_regions = _metrics.normalize_regions(doc.get("regions"))
     except (ValueError, TypeError, AttributeError) as e:
         raise ManifestError("regions: %s" % e)
+    default_checks = _rule_list(doc.get("checks"), "checks")
     meta = {"title": str(doc.get("title") or "renderdiff"), "description": str(doc.get("description") or "")}
     specs: List[Spec] = []
     for i, c in enumerate(doc["comparisons"]):
@@ -144,7 +159,8 @@ def parse_manifest(doc: Any, base_dir: str = ".") -> Tuple[Dict[str, Any], List[
         specs.append(Spec(a_path=a_path, b_path=b_path, id=str(c.get("id") or ""), title=title,
                           group=str(c.get("group") or ""), notes=str(c.get("notes") or ""),
                           a_label=a_label, b_label=b_label, a_source=a_src, b_source=b_src,
-                          regions=regions, stats=normalize_stats(c.get("stats"), where + ".stats")))
+                          regions=regions, stats=normalize_stats(c.get("stats"), where + ".stats"),
+                          checks=list(default_checks) + _rule_list(c.get("checks"), where + ".checks")))
     return meta, specs
 
 
@@ -233,8 +249,13 @@ def summary_of(entry: Mapping[str, Any]) -> Dict[str, Any]:
 
 def build_site(specs: Sequence[Spec], out_dir: str, title: str = "renderdiff", description: str = "",
                use_flip: bool = True, warnings: Optional[Sequence[str]] = None,
-               log: Optional[Callable[[str], None]] = None) -> Dict[str, Any]:
-    """Run every comparison and write the static site into out_dir. Returns the metrics.json content."""
+               log: Optional[Callable[[str], None]] = None,
+               allow_missing: bool = False) -> Dict[str, Any]:
+    """Run every comparison and write the static site into out_dir. Returns the metrics.json content.
+
+    With ``checks`` rules on the specs, the returned report also carries a
+    ``checks`` block: every rule result, and whether the run passed.
+    """
     from . import __version__
 
     if not specs:
@@ -302,6 +323,10 @@ def build_site(specs: Sequence[Spec], out_dir: str, title: str = "renderdiff", d
         "maps": {k: v["src"] for k, v in e["maps"].items()},
     } for e in entries]
 
+    if any(s.checks for s in specs):
+        report["checks"] = _gate.evaluate([(c, s.checks) for c, s in zip(report["comparisons"], specs)],
+                                          allow_missing)
+
     data, report = _metrics.json_clean(data), _metrics.json_clean(report)
     _write_json(os.path.join(out_dir, "data.json"), data)
     with open(os.path.join(out_dir, "data.js"), "w", encoding="utf-8") as f:
@@ -356,6 +381,8 @@ def format_summary(report: Mapping[str, Any], stream=None) -> str:
         lines.append("note: %s" % report["flip_note"])
     for w in report.get("warnings") or []:
         lines.append("warning: %s" % w)
+    if report.get("checks"):
+        lines.extend(_gate.format_lines(report["checks"]))
     text = "\n".join(lines).rstrip() + "\n"
     if stream is not None:
         stream.write(text)

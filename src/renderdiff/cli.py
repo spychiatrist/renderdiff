@@ -1,4 +1,10 @@
-"""Command line interface: renderdiff compare | build | dirs."""
+"""Command line interface: renderdiff compare | build | dirs.
+
+Exit status: 0 the run passed, 1 a runtime error (missing file, bad manifest,
+unreadable image), 2 a usage error (no command, a malformed threshold rule, a
+rule naming a region the comparison does not have), 3 the threshold gate
+failed, so at least one comparison is outside the limits given with --fail-if.
+"""
 from __future__ import annotations
 
 import argparse
@@ -6,9 +12,10 @@ import json
 import os
 import sys
 import tempfile
-from typing import Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 from . import __version__
+from . import gate as _gate
 from . import metrics as _metrics
 from . import site as _site
 
@@ -29,6 +36,13 @@ def _add_common(p: argparse.ArgumentParser, out_required: bool) -> None:
                    help="also report metrics for a named rectangle, in fractions of width and height "
                         "from the top left; repeatable (example: --region sky=0,0,1,0.4)")
     p.add_argument("--no-flip", action="store_true", help="skip FLIP even if flip-evaluator is installed")
+    p.add_argument("--fail-if", action="append", dest="fail_if", metavar="RULE",
+                   help="exit with status 3 unless this threshold holds for every comparison, "
+                        "written [region/]metric<op>value (examples: flip<0.03, psnr>35, "
+                        "sky/flip>0.05); repeatable")
+    p.add_argument("--allow-missing", action="store_true",
+                   help="skip a rule instead of failing it when its metric was not computed "
+                        "(FLIP without flip-evaluator, MS-SSIM on a small image)")
     p.add_argument("--json", action="store_true", help="print the full metrics as JSON on stdout instead of the text summary")
     p.add_argument("-q", "--quiet", action="store_true", help="no progress messages on stderr")
 
@@ -75,6 +89,7 @@ def _labels(args: argparse.Namespace) -> List[str]:
 
 def _run(args: argparse.Namespace) -> int:
     log = (lambda s: None) if args.quiet else _site.default_log
+    rules = _gate.parse_rules(args.fail_if, "--fail-if")
     regions = _regions(args)
     warnings: List[str] = []
     description = ""
@@ -101,11 +116,17 @@ def _run(args: argparse.Namespace) -> int:
         title = args.title or "%s vs %s" % (os.path.basename(os.path.normpath(args.a_dir)),
                                             os.path.basename(os.path.normpath(args.b_dir)))
 
+    for s in specs:  # rules from the manifest stay, command-line rules apply to every comparison
+        s.checks = list(s.checks) + rules
+    _gate.validate(specs)  # a rule naming an unknown region fails before anything is measured
+
     if args.out:
-        report = _site.build_site(specs, args.out, title, description, not args.no_flip, warnings, log)
+        report = _site.build_site(specs, args.out, title, description, not args.no_flip, warnings, log,
+                                  args.allow_missing)
     else:  # compare without -o: compute in a scratch folder, keep only the numbers
         with tempfile.TemporaryDirectory(prefix="renderdiff-") as tmp:
-            report = _site.build_site(specs, tmp, title, description, not args.no_flip, warnings, log)
+            report = _site.build_site(specs, tmp, title, description, not args.no_flip, warnings, log,
+                                      args.allow_missing)
         for c in report["comparisons"]:
             c.pop("maps", None)
 
@@ -118,6 +139,17 @@ def _run(args: argparse.Namespace) -> int:
         out = os.path.abspath(args.out)
         print("wrote %s" % os.path.join(out, "index.html"), file=sys.stderr)
         print("wrote %s" % os.path.join(out, "metrics.json"), file=sys.stderr)
+    checks: Optional[Dict[str, Any]] = report.get("checks")
+    if checks and not checks["passed"]:
+        if not checks["counts"]["failed"]:  # only rules whose metric was not computed
+            print("renderdiff: error: %s (pass --allow-missing to skip them)"
+                  % _gate.verdict_text(checks), file=sys.stderr)
+            return 2
+        print("renderdiff: gate failed: %s" % _gate.verdict_text(checks), file=sys.stderr)
+        if checks["counts"]["unavailable"]:
+            print("renderdiff: %d rule(s) were not checked at all; pass --allow-missing to skip them"
+                  % checks["counts"]["unavailable"], file=sys.stderr)
+        return 3
     return 0
 
 
@@ -129,6 +161,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 2
     try:
         return _run(args)
+    except _gate.RuleError as e:  # bad --fail-if value or a rule naming a region that is not there
+        print("renderdiff: error: %s" % e, file=sys.stderr)
+        return 2
     except (ValueError, OSError) as e:  # bad manifest, missing file, unreadable image
         print("renderdiff: error: %s" % e, file=sys.stderr)
         return 1
