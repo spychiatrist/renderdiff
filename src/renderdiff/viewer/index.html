@@ -111,8 +111,8 @@ table.full{width:100%}
 td small{display:block;color:var(--ink2);font-size:11px;font-weight:400}
 td.n{white-space:nowrap}
 .better{color:var(--good-text)}.worse{color:var(--bad-text)}
-.charts{display:flex;flex-wrap:wrap;gap:14px 26px}
-.chart{position:relative;flex:0 1 440px;min-width:0}
+.charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:14px 26px;align-items:start}
+.chart{position:relative;min-width:0}
 .chart h4{margin:0;font-size:12px;font-weight:600}
 .chart .sub{margin:0 0 2px;color:var(--ink2);font-size:12px}
 .chart svg{display:block;width:100%;height:auto;overflow:visible}
@@ -461,7 +461,7 @@ function act(a){
 function statsCard(c){
   if(!c.stats||!c.stats.length)return '';
   var show=function(v,u){return v==null?'n/a':esc(v)+(u&&isNum(v)?' '+esc(u):'')};
-  var h='<div class="card"><h3>Stats from the caller</h3><table><tr><th>Stat</th><th>A · '+esc(c.a.label)+'</th><th>B · '+esc(c.b.label)+'</th><th class="l">Change, A to B</th></tr>';
+  var h='<div class="card wide"><h3>Stats from the caller</h3><table><tr><th>Stat</th><th>A · '+esc(c.a.label)+'</th><th>B · '+esc(c.b.label)+'</th><th class="l">Change, A to B</th></tr>';
   c.stats.forEach(function(r){
     h+='<tr><td>'+esc(r.name)+'</td>';
     if(!('a' in r)&&!('b' in r)){h+='<td colspan="2" style="text-align:center">'+show(r.value,r.unit)+'</td><td class="l"></td></tr>';return}
@@ -615,8 +615,7 @@ function lineChart(host,cfg){
 }
 function barChart(host,cfg){
   var box=chartBox(host,cfg.title,cfg.sub,null);
-  var n=cfg.values.length,W=Math.max(260,60+n*56),H=230,m={l:44,r:10,t:18,b:38},iw=W-m.l-m.r,ih=H-m.t-m.b;
-  box.style.flexBasis=W+'px';
+  var n=cfg.values.length,W=Math.max(440,60+n*56),H=230,m={l:44,r:10,t:18,b:38},iw=W-m.l-m.r,ih=H-m.t-m.b;
   var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':cfg.title});box.appendChild(svg);
   var mx=Math.max.apply(null,cfg.values.filter(isNum).concat([0]));
   var top=mx<=0?1:mx,mag=Math.pow(10,Math.floor(Math.log10(top))),nice=[1,2,2.5,5,10],ymax=mag*10;
@@ -659,12 +658,14 @@ function renderCharts(c){
       ylog:true,ymin:e0,ymax:e1,vfmt:function(v){return isNum(v)&&v>0?sig(v):'0'}});
   }
   if(m.bands&&m.bands.length){
+    // metrics.bands is finest first; draw coarsest first so fine detail is on the right, as in the line charts
+    var oct=m.bands.map(function(_,i){return i}).reverse();
     barChart(host,{title:'Relative error per octave',
       sub:'Difference divided by the content of A at each detail size. 0 = same.',
-      name:'relative error',values:m.bands,
-      labels:m.bands.map(function(_,i){return Math.pow(2,i+1)+'–'+Math.pow(2,i+2)}),
-      tips:m.bands.map(function(_,i){return 'detail of '+Math.pow(2,i+1)+' to '+Math.pow(2,i+2)+' px per cycle'}),
-      xlabel:'fine ← detail size, pixels per cycle → coarse'});
+      name:'relative error',values:oct.map(function(i){return m.bands[i]}),
+      labels:oct.map(function(i){return Math.pow(2,i+1)+'–'+Math.pow(2,i+2)}),
+      tips:oct.map(function(i){return 'detail of '+Math.pow(2,i+1)+' to '+Math.pow(2,i+2)+' px per cycle'}),
+      xlabel:'coarse ← detail size, pixels per cycle → fine'});
   }
 }
 
