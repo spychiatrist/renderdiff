@@ -108,6 +108,8 @@ Options common to all three commands:
 | `--region NAME=x0,y0,x1,y1` | Also report metrics for this rectangle. Repeatable. |
 | `--title TEXT` | Page title. |
 | `--no-flip` | Skip FLIP even if it is installed (faster). |
+| `--fail-if RULE` | Exit with status 3 unless this threshold holds for every comparison. Repeatable. See [Pass/fail gate](#passfail-gate). |
+| `--allow-missing` | Skip a rule instead of stopping when its metric was not computed (FLIP without the extra, MS-SSIM on a tiny image). |
 | `--json` | Print the full report as JSON on stdout. |
 | `-q` | No progress messages. |
 
@@ -178,6 +180,7 @@ Top level (all optional except `comparisons`). The top level may also be just th
 | `title`, `description` | Shown at the top of the page. |
 | `labels` | Default labels for A and B. |
 | `regions` | Regions applied to every comparison. |
+| `checks` | Threshold rules every comparison must pass. See [Pass/fail gate](#passfail-gate). |
 | `comparisons` | The list of pairs. |
 
 Per comparison:
@@ -191,6 +194,7 @@ Per comparison:
 | `notes` | no | Free text shown above the images. |
 | `regions` | no | `{"name": [x0, y0, x1, y1]}`. Added to the top-level regions. |
 | `stats` | no | Numbers of your own to show next to the images. See below. |
+| `checks` | no | Threshold rules for this comparison only, added to the top-level ones. |
 
 **Regions** are rectangles in fractions of the image, origin at the top left:
 `[x0, y0, x1, y1]` with `0 <= x0 < x1 <= 1` and `0 <= y0 < y1 <= 1`. The whole image is
@@ -205,6 +209,93 @@ an A against B table. Each value can be:
   change as better or worse.
 - `[12.3, 10.1]`: short for a value per side.
 - a single value: something true for both sides (a build id, a resolution).
+
+## Pass/fail gate
+
+The readings are rules of thumb; they describe, they do not decide. When something else
+has to decide (a CI job, an agent loop that must not report a regression as done), state
+the limits explicitly:
+
+```sh
+renderdiff dirs shots/before shots/after -o site --fail-if "flip>0.03"
+renderdiff build manifest.json -o site --fail-if "psnr>35" --fail-if "sky/flip>0.05"
+```
+
+A rule is `[region/]<metric><op><value>`, with `op` one of `<`, `<=`, `>`, `>=`:
+
+| Rule | Passes when |
+|---|---|
+| `flip>0.03` | the whole-image FLIP error is above 0.03 (i.e. the images are more than 0.03 apart) |
+| `psnr>35` | PSNR is above 35 dB, so the pair is at least reasonably close |
+| `ssim>=0.99` | SSIM is at least 0.99 |
+| `sky/psnr>40` | PSNR inside the region named `sky` is above 40 dB |
+| `mae_255<=1.5` | the mean difference is at most 1.5 of 255 |
+| `freq_gain_high<1.2` | B has at most 20% more fine detail than A |
+
+Write the rule as the condition that must **hold**: `--fail-if "flip>0.03"` passes only
+its inverse, a pair whose FLIP is 0.03 or below. Every rule applies to every comparison;
+for a rule that covers a single pair, put it under that comparison's `checks` in the
+manifest. Repeat `--fail-if` for more rules, and put them in a manifest to keep them with
+the set:
+
+```json
+{
+  "checks": ["psnr>30"],
+  "comparisons": [
+    { "id": "cam1", "a": "before/cam1.png", "b": "after/cam1.png", "checks": ["flip<0.02"] }
+  ]
+}
+```
+
+Rules use the whole image unless they name a region, and only the metrics with one number
+per comparison can be checked (`psnr`, `ssim`, `msssim`, `flip`, `mae_255`,
+`max_diff_255`, `changed_pct`, `freq_gain_high`, `freq_gain_mid`, `freq_gain_low`). Two
+cases are errors instead of a silent pass:
+
+- a rule naming a region the comparison does not define (checked before any image is
+  measured, so a typo costs a usage error, not a build);
+- a rule on a metric that was not computed, such as `flip` without `flip-evaluator`, or
+  `msssim` on an image under 16 px. Pass `--allow-missing` to skip those rules instead and
+  to record them as `skipped`.
+
+Exit status:
+
+| Status | Meaning |
+|---|---|
+| 0 | every rule held |
+| 1 | a runtime error: missing image, unreadable file, invalid manifest |
+| 2 | a usage error: no command, a malformed rule, a rule naming a region that is not there, or rules that could not be checked |
+| 3 | the gate failed: at least one comparison is outside the limits |
+
+`metrics.json` carries the decision, so the numbers and the verdict stay together:
+
+```json
+{
+  "checks": {
+    "rules": ["psnr>30", "flip<0.02"],
+    "results": [
+      { "comparison": "cam1", "rule": "psnr>30", "metric": "psnr", "region": "all",
+        "op": ">", "value": 30.0, "actual": 41.2, "status": "pass",
+        "message": "cam1: psnr is 41.20 dB (rule psnr>30)" }
+    ],
+    "counts": { "rules": 2, "checked": 2, "passed": 1, "failed": 1, "unavailable": 0, "skipped": 0 },
+    "allow_missing": false,
+    "passed": false
+  }
+}
+```
+
+A step in a workflow, after the captures:
+
+```yaml
+- run: renderdiff dirs shots/before shots/after -o site -q --fail-if "flip>0.03"
+- uses: actions/upload-artifact@v4
+  if: always()
+  with: { name: render-diff, path: site }
+```
+
+The site is written before the gate is decided, so a failed run still uploads the page
+that shows where it failed.
 
 ## Metrics and how to read them
 
@@ -272,8 +363,9 @@ A working sequence:
 2. Make the change.
 3. Capture the same views into `shots/after/` with the same file names.
 4. Run `renderdiff dirs shots/before shots/after -o site --label before --label after`.
-   If there are performance numbers, write a manifest with `stats` and use
-   `renderdiff build` instead.
+   If the change was meant to leave the image alone, add `--fail-if` rules so the command
+   exits non-zero when it did not (see [Pass/fail gate](#passfail-gate)). If there are
+   performance numbers, write a manifest with `stats` and use `renderdiff build` instead.
 5. Read `site/metrics.json`. For each entry of `comparisons`, `summary` holds the
    whole-image numbers and the verdict; `metrics.regions` holds the per-region numbers;
    `warnings` says if anything was adjusted (for example B resized).
@@ -321,7 +413,8 @@ other result has to be read against.
 - If B has a different size it is resized to A with a Lanczos filter and the output says
   so. The resampling is then part of every number. If the aspect ratios differ, B is
   stretched.
-- The readings and the verdict are rules of thumb, not a pass/fail gate.
+- The readings and the verdict are rules of thumb, not a pass/fail gate: they sort and
+  describe. Use `--fail-if` when a run has to pass or fail.
 - FLIP is computed with the `flip-evaluator` defaults (LDR, 67 pixels per degree). Other
   viewing conditions are not exposed yet.
 - Blockiness reacts to real periodic content (fences, tiles, grids). Compare B with A

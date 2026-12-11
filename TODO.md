@@ -7,7 +7,6 @@
 - [ ] Live update: the page does not reload when the site is rebuilt. A `renderdiff serve`
       or a watch mode that refreshes the open page would fit the agent loop well.
 - [ ] Clean rebuild: remove images and maps of comparisons that are no longer in the manifest.
-- [ ] A pass/fail gate for CI (`--fail-if "flip>0.03"` or thresholds in the manifest, with an exit code).
 - [ ] HDR input (EXR) and HDR-FLIP. Today everything is 8-bit sRGB.
 - [ ] Expose the FLIP viewing conditions (pixels per degree) instead of the package defaults.
 - [ ] Regions from a mask image (for example from a depth or object-id buffer), not only rectangles.
