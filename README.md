@@ -43,7 +43,8 @@ from two of the path-traced example pairs; click one to open that pair in the li
 **Error maps and regions.** A converged path trace (A) against direct light plus a flat
 ambient term (B), with the FLIP map over B and three regions outlined. The map is dark
 where light comes straight from the sun and sky (the window, the sun patch on the floor)
-and bright where bounced light is missing: the boxes, the corners, the green wall.
+and bright where bounced light is missing: the boxes, the floor in front of them, the
+corners.
 
 [![Side by side view: the path-traced reference on the left, the FLIP error map of the direct-plus-ambient image on the right, with the regions window, sun on floor and green wall outlined](docs/screenshots/flip-map.jpg)](https://spychiatrist.github.io/renderdiff/#cornell-raster)
 
